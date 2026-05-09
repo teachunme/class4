@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瑪利歐賽車：班級積分大獎賽</title>
+    <style>
+        :root {
+            --mario-red: #e52521;
+            --mario-blue: #049cd8;
+            --mario-yellow: #fbd000;
+            --track-gray: #444;
+        }
+        body { 
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; 
+            background: #222; 
+            color: white; 
+            margin: 0; 
+            padding: 10px;
+            background-image: radial-gradient(#333 10%, transparent 10%);
+            background-size: 20px 20px; /* 背景點點營造像素感 */
+        }
+        
+        .scoreboard { 
+            background: var(--mario-red); 
+            padding: 15px; 
+            border-radius: 10px; 
+            margin-bottom: 20px; 
+            text-align: center; 
+            box-shadow: 0 5px 0 #a01a17, 0 10px 20px rgba(0,0,0,0.5);
+            border: 4px solid white;
+        }
+        h1 { margin: 0; text-shadow: 2px 2px 0 #000; letter-spacing: 2px; }
+
+        /* 賽道容器 */
+        .race-container { display: flex; flex-direction: column; gap: 5px; max-width: 1000px; margin: 0 auto; }
+        
+        .lane-wrapper { 
+            display: flex; 
+            align-items: center; 
+            background: linear-gradient(90deg, #555 0%, var(--track-gray) 10%);
+            border-radius: 5px; 
+            padding: 3px; 
+            cursor: pointer; 
+            transition: 0.2s;
+            border: 2px solid transparent;
+        }
+        .lane-wrapper:hover { border-color: var(--mario-yellow); background: #555; }
+        
+        .student-info { 
+            width: 70px; 
+            font-size: 14px; 
+            font-weight: bold; 
+            text-align: center; 
+            background: #fff;
+            color: #000;
+            border-radius: 4px;
+            margin-right: 10px;
+            padding: 5px 0;
+        }
+        
+        .track { 
+            position: relative; 
+            flex-grow: 1; 
+            height: 45px; 
+            background: var(--track-gray); 
+            border-top: 2px dashed #666; 
+            border-bottom: 2px dashed #666; 
+            overflow: hidden; 
+        }
+        
+        /* 終點格紋 */
+        .finish-line { 
+            position: absolute; 
+            right: 0; top: 0; bottom: 0; 
+            width: 20px; 
+            background: repeating-conic-gradient(#fff 0% 25%, #000 0% 50%) 50% / 10px 10px; 
+            box-shadow: -5px 0 15px rgba(0,0,0,0.5);
+        }
+
+        .car-sprite { 
+            position: absolute; 
+            left: 0; top: 50%; 
+            transform: translateY(-50%); 
+            font-size: 28px; 
+            transition: left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.5));
+        }
+        .car-sprite .xp-bubble {
+            position: absolute;
+            top: -15px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 10px;
+            background: var(--mario-yellow);
+            color: black;
+            padding: 1px 4px;
+            border-radius: 5px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; justify-content: center; align-items: center; }
+        .modal-content { background: white; color: #333; padding: 20px; border-radius: 15px; width: 90%; max-width: 450px; border: 6px solid var(--mario-blue); }
+        
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        button { padding: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; transition: 0.1s; }
+        button:active { transform: translateY(3px); }
+        
+        .btn-add { background: #4CAF50; color: white; border-bottom: 4px solid #2e7d32; }
+        .btn-sub { background: #f44336; color: white; border-bottom: 4px solid #c62828; }
+        .btn-close { background: #888; color: white; width: 100%; margin-top: 15px; }
+        
+        .rank-preview { font-size: 50px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div class="scoreboard">
+    <h1>🏁 MARIO CLASS KART 🏁</h1>
+    <div style="margin-top:10px;">
+        <button onclick="sortClass()" style="background:var(--mario-yellow); color:black; padding:5px 15px;">🏆 查看排名</button>
+        <button onclick="resetAll()" style="background:#000; color:white; padding:5px 15px; margin-left:10px;">🔄 重設賽季</button>
+    </div>
+</div>
+
+<div class="race-container" id="race-container"></div>
+
+<div id="modal" class="modal">
+    <div class="modal-content">
+        <h2 id="modal-name" style="margin:0; color:var(--mario-blue);">學生姓名</h2>
+        <div class="rank-preview" id="rank-icon">🏎️</div>
+        <div id="modal-score" style="font-size: 32px; font-weight: bold; color:var(--mario-red);">0 XP</div>
+        
+        <div style="display:flex; gap:15px; margin-top:10px;">
+            <div style="flex:1;">
+                <p style="font-weight:bold; color: #2e7d32;">➕ 加分項目</p>
+                <div class="btn-grid" style="grid-template-columns: 1fr;">
+                    <button class="btn-add" onclick="changeScore(1)">準時繳交</button>
+                    <button class="btn-add" onclick="changeScore(1)">回答問題</button>
+                    <button class="btn-add" onclick="changeScore(1)">認真負責</button>
+                    <button class="btn-add" onclick="changeScore(1)">表現優良</button>
+                </div>
+            </div>
+            <div style="flex:1;">
+                <p style="font-weight:bold; color: #c62828;">➖ 扣分項目</p>
+                <div class="btn-grid" style="grid-template-columns: 1fr;">
+                    <button class="btn-sub" onclick="changeScore(-1)">作業遲交</button>
+                    <button class="btn-sub" onclick="changeScore(-1)">上課遲到</button>
+                    <button class="btn-sub" onclick="changeScore(-1)">違規行為</button>
+                    <button class="btn-sub" onclick="changeScore(-1)" style="background:#555; border-color:#222;">已兌換點數</button>
+                </div>
+            </div>
+        </div>
+        <button class="btn-close" onclick="closeModal()">確認並返回</button>
+    </div>
+</div>
+
+<script>
+    const totalStudents = 28;
+    const maxScore = 18; 
+    let students = JSON.parse(localStorage.getItem('marioRacingClass')) || [];
+    let activeIndex = null;
+
+    if (students.length === 0) {
+        for (let i = 1; i <= totalStudents; i++) {
+            students.push({ id: i, name: i + " 號", score: 0 });
+        }
+        save();
+    }
+
+    function getSprite(score) {
+        if (score >= 18) return '⭐'; 
+        if (score >= 15) return '👑'; 
+        if (score >= 12) return '❓'; 
+        if (score >= 9)  return '📦'; 
+        if (score >= 6)  return '🍄'; 
+        if (score >= 3)  return '🐢'; 
+        return '🏎️'; 
+    }
+
+    function render() {
+        const container = document.getElementById('race-container');
+        container.innerHTML = '';
+        
+        students.forEach((s, idx) => {
+            const percentage = Math.min((s.score / maxScore) * 92, 92);
+            const sprite = getSprite(s.score);
+            
+            const lane = document.createElement('div');
+            lane.className = 'lane-wrapper';
+            lane.onclick = () => openModal(idx);
+            lane.innerHTML = `
+                <div class="student-info">${s.name}</div>
+                <div class="track">
+                    <div class="finish-line"></div>
+                    <div class="car-sprite" style="left: ${percentage}%">
+                        <div class="xp-bubble">${s.score} XP</div>
+                        ${sprite}
+                    </div>
+                </div>
+            `;
+            container.appendChild(lane);
+        });
+    }
+
+    function openModal(idx) {
+        activeIndex = idx;
+        updateModalUI();
+        document.getElementById('modal').style.display = 'flex';
+    }
+
+    function updateModalUI() {
+        const s = students[activeIndex];
+        document.getElementById('modal-name').innerText = s.name;
+        document.getElementById('modal-score').innerText = s.score + " XP";
+        document.getElementById('rank-icon').innerText = getSprite(s.score);
+    }
+
+    function closeModal() {
+        document.getElementById('modal').style.display = 'none';
+        render();
+    }
+
+    function changeScore(pts) {
+        students[activeIndex].score += pts;
+        if (students[activeIndex].score < 0) students[activeIndex].score = 0;
+        updateModalUI();
+        save();
+    }
+
+    function sortClass() {
+        students.sort((a, b) => b.score - a.score);
+        render();
+    }
+
+    function resetAll() {
+        if(confirm("確定要重設全班分數嗎？這會讓所有人回到起跑點！")) {
+            students.forEach(s => s.score = 0);
+            save();
+            render();
+        }
+    }
+
+    function save() {
+        localStorage.setItem('marioRacingClass', JSON.stringify(students));
+    }
+
+    render();
+</script>
+</body>
+</html>
